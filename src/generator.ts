@@ -46,19 +46,21 @@ Aturan wajib:
 
 function resolveModelList(config: AppConfig): string[] {
   if (config.aiGatewayApiKey) {
-    const primary = config.aiModel || "google/gemini-2.5-flash";
+    const primary = config.aiModel || "google/gemini-2.5-pro";
     const fallbacks = [
-      "google/gemini-2.5-flash",
-      "google/gemini-2.5-flash-lite",
-      "google/gemini-2.0-flash",
+      "google/gemini-2.5-pro",
+      "google/gemini-3.1-pro-preview",
+      "google/gemini-3.5-flash",
+      "google/gemini-3.5-flash-lite",
     ];
     return Array.from(new Set([primary, ...fallbacks]));
   }
-  const primary = config.aiModel || "gemini-2.5-flash";
+  const primary = config.aiModel || "gemini-2.5-pro";
   const fallbacks = [
-    "gemini-2.5-flash",
-    "gemini-2.5-flash-lite",
-    "gemini-2.0-flash",
+    "gemini-2.5-pro",
+    "gemini-3.1-pro-preview",
+    "gemini-3.5-flash",
+    "gemini-3.5-flash-lite",
   ];
   return Array.from(new Set([primary, ...fallbacks]));
 }
@@ -79,6 +81,8 @@ function isRetryableModelError(error: unknown): boolean {
     msg.includes("high demand") ||
     msg.includes("overloaded") ||
     msg.includes("unavailable") ||
+    msg.includes("no longer available") ||
+    msg.includes("deprecated") ||
     msg.includes("503") ||
     msg.includes("429") ||
     msg.includes("rate limit") ||
