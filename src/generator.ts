@@ -3,6 +3,7 @@ import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { z } from "zod";
 import type { AppConfig } from "./config.js";
 import type { GeneratedFile } from "./vercel.js";
+import type { WebsiteTemplate } from "./templates.js";
 
 const websiteSchema = z.object({
   projectName: z
@@ -65,11 +66,16 @@ function ensureIndexHtml(files: GeneratedFile[]): GeneratedFile[] {
 
 export async function generateWebsite(
   prompt: string,
-  config: AppConfig
+  config: AppConfig,
+  template?: WebsiteTemplate
 ): Promise<GeneratedWebsite> {
+  const templateSection = template
+    ? `\n\nTemplate yang dipilih pengguna: ${template.name}\nPanduan khusus template:\n${template.designGuidance}`
+    : "";
+
   const result = await generateText({
     model: resolveModel(config),
-    system: SYSTEM_PROMPT,
+    system: `${SYSTEM_PROMPT}${templateSection}`,
     prompt: `Buatkan website lengkap sesuai permintaan berikut:\n\n${prompt}`,
     output: Output.object({
       schema: websiteSchema,

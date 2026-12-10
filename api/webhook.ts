@@ -10,7 +10,29 @@ const handleUpdate = webhookCallback(bot, "std/http", {
   onTimeout: "return",
 });
 
-export async function GET(): Promise<Response> {
+export async function GET(request: Request): Promise<Response> {
+  const url = new URL(request.url);
+
+  if (url.searchParams.get("setup") === "1") {
+    const webhookTarget = `${url.origin}/api/webhook`;
+    const res = await fetch(
+      `https://api.telegram.org/bot${config.telegramBotToken}/setWebhook`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          url: webhookTarget,
+          drop_pending_updates: true,
+        }),
+      }
+    );
+    const data = await res.json();
+    return Response.json({
+      webhookTarget,
+      telegramResponse: data,
+    });
+  }
+
   return Response.json({
     ok: true,
     service: "tele-web-bot",
