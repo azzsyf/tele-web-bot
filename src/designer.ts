@@ -70,14 +70,7 @@ function resolveModelList(config: AppConfig): string[] {
   }
   const primary = config.aiModel || "gemini-3.8-flash";
   return Array.from(
-    new Set([
-      primary,
-      "gemini-3.8-flash",
-      "gemini-3.7-flash",
-      "gemini-3.5-flash",
-      "gemini-3.5-flash-lite",
-      "gemini-flash-lite-latest",
-    ])
+    new Set([primary, "gemini-3.5-flash-lite", "gemini-flash-lite-latest"])
   );
 }
 
@@ -127,7 +120,7 @@ async function runDesigner(
         system: DESIGNER_SYSTEM_PROMPT,
         prompt,
         maxRetries: 0,
-        abortSignal: AbortSignal.timeout(18_000),
+        abortSignal: AbortSignal.timeout(14_000),
         output: Output.object({
           schema: designSpecSchema,
           name: schemaName,

@@ -55,13 +55,7 @@ function resolveModelList(config: AppConfig): string[] {
     return Array.from(new Set([primary, ...fallbacks]));
   }
   const primary = config.aiModel || "gemini-3.8-flash";
-  const fallbacks = [
-    "gemini-3.8-flash",
-    "gemini-3.7-flash",
-    "gemini-3.5-flash",
-    "gemini-3.5-flash-lite",
-    "gemini-flash-lite-latest",
-  ];
+  const fallbacks = ["gemini-3.5-flash-lite", "gemini-flash-lite-latest"];
   return Array.from(new Set([primary, ...fallbacks]));
 }
 
@@ -111,7 +105,7 @@ async function generateWithFallback(
         system,
         prompt,
         maxRetries: 0,
-        abortSignal: AbortSignal.timeout(22_000),
+        abortSignal: AbortSignal.timeout(16_000),
         output: Output.object({
           schema: websiteSchema,
           name: schemaName,
