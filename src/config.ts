@@ -14,8 +14,14 @@ export function loadConfig(): AppConfig {
   const googleApiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY?.trim() || undefined;
   const aiGatewayApiKey = process.env.AI_GATEWAY_API_KEY?.trim() || undefined;
   const aiModel = process.env.AI_MODEL?.trim() || undefined;
-  const vercelToken = process.env.VERCEL_TOKEN?.trim() || "";
-  const vercelTeamId = process.env.VERCEL_TEAM_ID?.trim() || undefined;
+  const vercelToken =
+    process.env.DEPLOY_VERCEL_TOKEN?.trim() ||
+    process.env.VERCEL_TOKEN?.trim() ||
+    "";
+  const vercelTeamId =
+    process.env.DEPLOY_VERCEL_TEAM_ID?.trim() ||
+    process.env.VERCEL_TEAM_ID?.trim() ||
+    undefined;
   const webhookUrl = process.env.WEBHOOK_URL?.trim() || undefined;
 
   const rawAllowed = process.env.ALLOWED_TELEGRAM_IDS?.trim() || "";
@@ -47,7 +53,7 @@ export function validateConfig(config: AppConfig): string[] {
     missing.push("GOOGLE_GENERATIVE_AI_API_KEY (atau AI_GATEWAY_API_KEY)");
   }
   if (!config.vercelToken) {
-    missing.push("VERCEL_TOKEN");
+    missing.push("DEPLOY_VERCEL_TOKEN");
   }
   return missing;
 }

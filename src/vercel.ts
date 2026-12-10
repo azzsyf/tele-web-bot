@@ -42,7 +42,7 @@ export async function deployToVercel(
   config: AppConfig
 ): Promise<VercelDeployResult> {
   if (!config.vercelToken) {
-    throw new Error("VERCEL_TOKEN belum diatur di environment variable.");
+    throw new Error("DEPLOY_VERCEL_TOKEN belum diatur di environment variable.");
   }
 
   const safeName = sanitizeProjectName(projectName);

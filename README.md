@@ -19,8 +19,8 @@ Salin `.env.example` menjadi `.env`, lalu isi:
    - Buka Telegram, cari `@BotFather`, ketik `/newbot`, ikuti langkahnya, lalu salin token-nya.
 2. **`GOOGLE_GENERATIVE_AI_API_KEY`** *(atau `AI_GATEWAY_API_KEY`)*
    - Buat API key gratis di [Google AI Studio](https://aistudio.google.com/apikey), atau gunakan [Vercel AI Gateway](https://vercel.com/ai-gateway).
-3. **`VERCEL_TOKEN`**
-   - Buka [Vercel Account Tokens](https://vercel.com/account/tokens), klik **Create**, lalu salin token-nya.
+3. **`DEPLOY_VERCEL_TOKEN`**
+   - Buka [Vercel Account Tokens](https://vercel.com/account/tokens), klik **Create**, lalu salin token-nya. *(Kita pakai nama `DEPLOY_VERCEL_TOKEN` karena `VERCEL_TOKEN` dikunci oleh sistem Vercel).*
 4. *(Opsional)* **`ALLOWED_TELEGRAM_IDS`**
    - Cek ID Telegram kamu lewat `@userinfobot`, lalu masukkan supaya hanya kamu yang bisa memakai bot ini.
 
@@ -43,7 +43,7 @@ Setelah muncul `Terhubung sebagai @nama_bot_kamu`, buka bot di Telegram lalu kir
 2. Di Vercel Dashboard -> Project -> **Settings -> Environment Variables**, tambahkan:
    - `TELEGRAM_BOT_TOKEN`
    - `GOOGLE_GENERATIVE_AI_API_KEY` (atau `AI_GATEWAY_API_KEY`)
-   - `VERCEL_TOKEN`
+   - `DEPLOY_VERCEL_TOKEN`
    - `ALLOWED_TELEGRAM_IDS` *(opsional)*
 3. Setelah bot live (misal di `https://tele-web-bot.vercel.app`), daftarkan webhook Telegram:
    - Isi `WEBHOOK_URL=https://tele-web-bot.vercel.app` di `.env` lokal, lalu jalankan:
