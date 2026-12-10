@@ -75,7 +75,8 @@ function resolveModelList(config: AppConfig): string[] {
       "gemini-3.8-flash",
       "gemini-3.7-flash",
       "gemini-3.5-flash",
-      "gemini-flash-latest",
+      "gemini-3.5-flash-lite",
+      "gemini-flash-lite-latest",
     ])
   );
 }
