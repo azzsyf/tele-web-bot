@@ -44,14 +44,95 @@ Aturan wajib:
 6. Sesuaikan bahasa konten website dengan bahasa prompt pengguna (jika prompt Bahasa Indonesia, buat seluruh copywriting dalam Bahasa Indonesia yang natural dan persuasif).
 7. Pastikan "projectName" unik, singkat, lowercase, hanya huruf a-z, angka 0-9, dan tanda hubung (-).`;
 
-function resolveModel(config: AppConfig) {
+function resolveModelList(config: AppConfig): string[] {
   if (config.aiGatewayApiKey) {
-    return config.aiModel || "google/gemini-2.5-flash";
+    const primary = config.aiModel || "google/gemini-2.5-flash";
+    const fallbacks = [
+      "google/gemini-2.5-flash",
+      "google/gemini-2.5-flash-lite",
+      "google/gemini-2.0-flash",
+    ];
+    return Array.from(new Set([primary, ...fallbacks]));
+  }
+  const primary = config.aiModel || "gemini-2.5-flash";
+  const fallbacks = [
+    "gemini-2.5-flash",
+    "gemini-2.5-flash-lite",
+    "gemini-2.0-flash",
+  ];
+  return Array.from(new Set([primary, ...fallbacks]));
+}
+
+function getModelInstance(modelId: string, config: AppConfig) {
+  if (config.aiGatewayApiKey) {
+    return modelId;
   }
   const google = createGoogleGenerativeAI({
     apiKey: config.googleApiKey,
   });
-  return google(config.aiModel || "gemini-2.5-flash");
+  return google(modelId);
+}
+
+function isRetryableModelError(error: unknown): boolean {
+  const msg = error instanceof Error ? error.message.toLowerCase() : "";
+  return (
+    msg.includes("high demand") ||
+    msg.includes("overloaded") ||
+    msg.includes("unavailable") ||
+    msg.includes("503") ||
+    msg.includes("429") ||
+    msg.includes("rate limit") ||
+    msg.includes("quota") ||
+    msg.includes("not found")
+  );
+}
+
+async function generateWithFallback(
+  system: string,
+  prompt: string,
+  schemaName: string,
+  schemaDescription: string,
+  config: AppConfig
+): Promise<GeneratedWebsite> {
+  const models = resolveModelList(config);
+  let lastError: unknown;
+
+  for (let i = 0; i < models.length; i++) {
+    const modelId = models[i];
+    try {
+      const result = await generateText({
+        model: getModelInstance(modelId, config),
+        system,
+        prompt,
+        maxRetries: 1,
+        output: Output.object({
+          schema: websiteSchema,
+          name: schemaName,
+          description: schemaDescription,
+        }),
+      });
+
+      if (!result.output) {
+        throw new Error("AI gagal menghasilkan struktur website.");
+      }
+
+      ensureIndexHtml(result.output.files);
+      return result.output;
+    } catch (error) {
+      lastError = error;
+      if (i < models.length - 1 && isRetryableModelError(error)) {
+        console.warn(
+          `Model ${modelId} sibuk/gagal, mencoba fallback ke ${models[i + 1]}...`
+        );
+        continue;
+      }
+      throw error;
+    }
+  }
+
+  throw lastError instanceof Error
+    ? lastError
+    : new Error("Semua model AI sedang sibuk. Silakan coba lagi sebentar.");
 }
 
 function ensureIndexHtml(files: GeneratedFile[]): GeneratedFile[] {
@@ -73,23 +154,13 @@ export async function generateWebsite(
     ? `\n\nTemplate yang dipilih pengguna: ${template.name}\nPanduan khusus template:\n${template.designGuidance}`
     : "";
 
-  const result = await generateText({
-    model: resolveModel(config),
-    system: `${SYSTEM_PROMPT}${templateSection}`,
-    prompt: `Buatkan website lengkap sesuai permintaan berikut:\n\n${prompt}`,
-    output: Output.object({
-      schema: websiteSchema,
-      name: "GeneratedWebsite",
-      description: "Website statis lengkap siap deploy ke Vercel",
-    }),
-  });
-
-  if (!result.output) {
-    throw new Error("AI gagal menghasilkan struktur website.");
-  }
-
-  ensureIndexHtml(result.output.files);
-  return result.output;
+  return generateWithFallback(
+    `${SYSTEM_PROMPT}${templateSection}`,
+    `Buatkan website lengkap sesuai permintaan berikut:\n\n${prompt}`,
+    "GeneratedWebsite",
+    "Website statis lengkap siap deploy ke Vercel",
+    config
+  );
 }
 
 export async function reviseWebsite(
@@ -101,24 +172,16 @@ export async function reviseWebsite(
     .map((f) => `--- FILE: ${f.path} ---\n${f.content}`)
     .join("\n\n");
 
-  const result = await generateText({
-    model: resolveModel(config),
-    system: SYSTEM_PROMPT,
-    prompt: `Berikut adalah kode website sebelumnya (projectName: "${previous.projectName}"):\n\n${previousFilesText}\n\nTerapkan revisi berikut secara lengkap dan pertahankan projectName "${previous.projectName}":\n\n${instruction}`,
-    output: Output.object({
-      schema: websiteSchema,
-      name: "RevisedWebsite",
-      description: "Website statis hasil revisi siap re-deploy ke Vercel",
-    }),
-  });
+  const revised = await generateWithFallback(
+    SYSTEM_PROMPT,
+    `Berikut adalah kode website sebelumnya (projectName: "${previous.projectName}"):\n\n${previousFilesText}\n\nTerapkan revisi berikut secara lengkap dan pertahankan projectName "${previous.projectName}":\n\n${instruction}`,
+    "RevisedWebsite",
+    "Website statis hasil revisi siap re-deploy ke Vercel",
+    config
+  );
 
-  if (!result.output) {
-    throw new Error("AI gagal menghasilkan revisi website.");
-  }
-
-  ensureIndexHtml(result.output.files);
   return {
-    ...result.output,
+    ...revised,
     projectName: previous.projectName,
   };
 }
