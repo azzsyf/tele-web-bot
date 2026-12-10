@@ -13,7 +13,18 @@ import {
   setSelectedTemplate,
 } from "./storage.js";
 
-const activeChats = new Set<number>();
+const activeChats = new Map<number, number>();
+const ACTIVE_LOCK_TTL_MS = 60_000;
+
+function isChatBusy(chatId: number): boolean {
+  const startedAt = activeChats.get(chatId);
+  if (!startedAt) return false;
+  if (Date.now() - startedAt > ACTIVE_LOCK_TTL_MS) {
+    activeChats.delete(chatId);
+    return false;
+  }
+  return true;
+}
 
 function escapeHtml(text: string): string {
   return text
@@ -243,8 +254,8 @@ export function createBot(config: AppConfig): Bot {
     const chatId = ctx.chat?.id;
     const missing = validateConfig(config);
     const provider = config.aiGatewayApiKey
-      ? `Vercel AI Gateway (${config.aiModel || "google/gemini-2.5-pro"})`
-      : `Google Gemini (${config.aiModel || "gemini-2.5-pro"})`;
+      ? `Vercel AI Gateway (${config.aiModel || "google/gemini-3.5-flash"})`
+      : `Google Gemini (${config.aiModel || "gemini-3.5-flash"})`;
     const storageMode = isPersistentStorageEnabled()
       ? "Vercel Blob (Private, Permanen)"
       : "Local JSON File";
@@ -291,7 +302,7 @@ export function createBot(config: AppConfig): Bot {
       return;
     }
 
-    if (activeChats.has(chatId)) {
+    if (isChatBusy(chatId)) {
       await ctx.reply(
         "⏳ Masih ada proses pembuatan website yang berjalan. Tunggu sebentar ya!"
       );
@@ -313,7 +324,7 @@ export function createBot(config: AppConfig): Bot {
       ? getTemplateById(state.selectedTemplateId)
       : getTemplateById(previous?.templateId);
 
-    activeChats.add(chatId);
+    activeChats.set(chatId, Date.now());
     const statusMsg = await ctx.reply(
       isRevision
         ? `🛠️ Sedang merevisi <b>${escapeHtml(previous?.title || "website")}</b> sesuai instruksimu...`
@@ -442,15 +453,29 @@ export function createBot(config: AppConfig): Bot {
   });
 
   bot.on("message:text", async (ctx) => {
+    const chatId = ctx.chat?.id;
     const text = ctx.message.text.trim();
-    if (text.startsWith("/")) return;
-    if (text.length < 8) {
-      await ctx.reply(
-        "Deskripsinya terlalu singkat. Jelaskan sedikit lebih detail website yang ingin dibuat, atau ketik /template."
-      );
+    if (!chatId || text.startsWith("/")) return;
+
+    const state = await getUserState(chatId);
+    if (state.selectedTemplateId) {
+      if (text.length < 8) {
+        await ctx.reply(
+          "Deskripsinya terlalu singkat. Jelaskan sedikit lebih detail website yang ingin dibuat ya!"
+        );
+        return;
+      }
+      await handleBuild(ctx, text, false);
       return;
     }
-    await handleBuild(ctx, text, false);
+
+    await ctx.reply(
+      "💡 Untuk membuat website baru, gunakan <code>/buat &lt;deskripsi&gt;</code> atau pilih template dulu lewat tombol di bawah.\nUntuk mengubah web terakhir, gunakan <code>/revisi &lt;perubahan&gt;</code>.",
+      {
+        parse_mode: "HTML",
+        reply_markup: startKeyboard,
+      }
+    );
   });
 
   bot.catch((err) => {
