@@ -36,6 +36,42 @@ export function sanitizeProjectName(raw: string): string {
   return cleaned || `site-${Date.now()}`;
 }
 
+function buildTeamParams(config: AppConfig): URLSearchParams {
+  const params = new URLSearchParams();
+  if (config.vercelTeamId) {
+    params.set("teamId", config.vercelTeamId);
+  } else if (config.vercelTeamSlug) {
+    params.set("slug", config.vercelTeamSlug);
+  }
+  return params;
+}
+
+async function disableDeploymentProtection(
+  projectName: string,
+  config: AppConfig
+): Promise<void> {
+  const params = buildTeamParams(config);
+  const query = params.toString() ? `?${params.toString()}` : "";
+
+  try {
+    await fetch(
+      `https://api.vercel.com/v9/projects/${encodeURIComponent(projectName)}${query}`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${config.vercelToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          ssoProtection: null,
+        }),
+      }
+    );
+  } catch (error) {
+    console.warn("Gagal menonaktifkan ssoProtection otomatis:", error);
+  }
+}
+
 export async function deployToVercel(
   projectName: string,
   files: GeneratedFile[],
@@ -46,9 +82,9 @@ export async function deployToVercel(
   }
 
   const safeName = sanitizeProjectName(projectName);
-  const query = config.vercelTeamId
-    ? `?teamId=${encodeURIComponent(config.vercelTeamId)}&skipAutoDetectionConfirmation=1`
-    : "?skipAutoDetectionConfirmation=1";
+  const params = buildTeamParams(config);
+  params.set("skipAutoDetectionConfirmation", "1");
+  const query = `?${params.toString()}`;
 
   const payload = {
     name: safeName,
@@ -81,6 +117,9 @@ export async function deployToVercel(
     throw new Error(`Gagal deploy ke Vercel: ${reason}`);
   }
 
+  // Pastikan website hasil deploy langsung bisa diakses publik tanpa login Vercel
+  await disableDeploymentProtection(safeName, config);
+
   const finalState = await waitForDeploymentReady(data.id, config);
   const liveDomain =
     finalState.alias && finalState.alias.length > 0
@@ -105,9 +144,8 @@ async function waitForDeploymentReady(
   config: AppConfig,
   maxWaitMs = 45_000
 ): Promise<VercelDeploymentResponse> {
-  const query = config.vercelTeamId
-    ? `?teamId=${encodeURIComponent(config.vercelTeamId)}`
-    : "";
+  const params = buildTeamParams(config);
+  const query = params.toString() ? `?${params.toString()}` : "";
   const deadline = Date.now() + maxWaitMs;
   let latest: VercelDeploymentResponse = { id: deploymentId, url: "" };
 

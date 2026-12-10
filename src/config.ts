@@ -5,6 +5,7 @@ export interface AppConfig {
   aiModel?: string;
   vercelToken: string;
   vercelTeamId?: string;
+  vercelTeamSlug?: string;
   allowedTelegramIds: Set<number>;
   webhookUrl?: string;
 }
@@ -22,6 +23,8 @@ export function loadConfig(): AppConfig {
     process.env.DEPLOY_VERCEL_TEAM_ID?.trim() ||
     process.env.VERCEL_TEAM_ID?.trim() ||
     undefined;
+  const vercelTeamSlug =
+    process.env.DEPLOY_VERCEL_TEAM_SLUG?.trim() || undefined;
   const webhookUrl = process.env.WEBHOOK_URL?.trim() || undefined;
 
   const rawAllowed = process.env.ALLOWED_TELEGRAM_IDS?.trim() || "";
@@ -39,6 +42,7 @@ export function loadConfig(): AppConfig {
     aiModel,
     vercelToken,
     vercelTeamId,
+    vercelTeamSlug,
     allowedTelegramIds,
     webhookUrl,
   };
