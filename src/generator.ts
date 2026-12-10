@@ -108,8 +108,8 @@ async function generateWithFallback(
         model: getModelInstance(modelId, config),
         system,
         prompt,
-        maxRetries: 1,
-        abortSignal: AbortSignal.timeout(35_000),
+        maxRetries: 0,
+        abortSignal: AbortSignal.timeout(22_000),
         output: Output.object({
           schema: websiteSchema,
           name: schemaName,

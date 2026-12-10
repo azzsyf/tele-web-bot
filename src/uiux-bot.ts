@@ -164,10 +164,24 @@ export function createUiUxBot(config: AppConfig): Bot {
     );
 
     try {
+      const onModelTry = async (modelId: string, attemptIndex: number) => {
+        if (attemptIndex === 0) return;
+        try {
+          await ctx.api.editMessageText(
+            chatId,
+            statusMsg.message_id,
+            `⚡ Model utama sibuk/lambat, otomatis pindah ke <code>${escapeHtml(modelId)}</code>...`,
+            { parse_mode: "HTML" }
+          );
+        } catch {
+          // Ignore edit error
+        }
+      };
+
       const spec =
         isRevision && prevDesign
-          ? await reviseDesignSpec(prevDesign.spec, prompt, config)
-          : await generateDesignSpec(prompt, config);
+          ? await reviseDesignSpec(prevDesign.spec, prompt, config, onModelTry)
+          : await generateDesignSpec(prompt, config, onModelTry);
 
       const saved = await saveDesignToHistory(
         chatId,
@@ -180,26 +194,38 @@ export function createUiUxBot(config: AppConfig): Bot {
         .row()
         .text("📚 Riwayat Desain", "uiux:history");
 
-      const formatted = [
+      const rawFormatted = [
         formatDesignSpecHtml(spec),
         "",
         "💡 Mau ubah warna/layout dulu? Ketik <code>/revisi_desain &lt;perubahan&gt;</code>",
         "Atau langsung klik tombol di bawah untuk menyerahkan desain ini ke <b>WebDevKu</b>!",
       ].join("\n");
 
+      const formatted =
+        rawFormatted.length > 3950
+          ? `${rawFormatted.slice(0, 3900)}\n...`
+          : rawFormatted;
+
       await ctx.api.editMessageText(chatId, statusMsg.message_id, formatted, {
         parse_mode: "HTML",
         reply_markup: keyboard,
       });
     } catch (error) {
+      console.error("[UIUX Bot] handleDesign error:", error);
       const msg =
-        error instanceof Error ? error.message : "Terjadi kesalahan saat merancang desain.";
-      await ctx.api.editMessageText(
-        chatId,
-        statusMsg.message_id,
-        `❌ <b>Gagal merancang UI/UX:</b> ${escapeHtml(msg)}`,
-        { parse_mode: "HTML" }
-      );
+        error instanceof Error
+          ? error.message.slice(0, 500)
+          : "Terjadi kesalahan saat merancang desain.";
+      try {
+        await ctx.api.editMessageText(
+          chatId,
+          statusMsg.message_id,
+          `❌ <b>Gagal merancang UI/UX:</b> ${escapeHtml(msg)}`,
+          { parse_mode: "HTML" }
+        );
+      } catch {
+        await ctx.reply(`❌ Gagal merancang UI/UX: ${msg}`);
+      }
     } finally {
       activeDesignChats.delete(chatId);
     }

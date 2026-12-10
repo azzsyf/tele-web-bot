@@ -3,14 +3,12 @@ import { loadConfig } from "../src/config.js";
 import { createUiUxBot } from "../src/uiux-bot.js";
 
 const config = loadConfig();
-
-function getHandler() {
-  const bot = createUiUxBot(config);
-  return webhookCallback(bot, "std/http", {
-    timeoutMilliseconds: 55_000,
-    onTimeout: "return",
-  });
-}
+const cachedHandler = config.uiuxBotToken
+  ? webhookCallback(createUiUxBot(config), "std/http", {
+      timeoutMilliseconds: 55_000,
+      onTimeout: "return",
+    })
+  : null;
 
 export async function GET(request: Request): Promise<Response> {
   if (!config.uiuxBotToken) {
@@ -52,9 +50,12 @@ export async function GET(request: Request): Promise<Response> {
 }
 
 export async function POST(request: Request): Promise<Response> {
+  if (!cachedHandler) {
+    console.error("UIUX_BOT_TOKEN belum diatur di Vercel.");
+    return new Response("OK", { status: 200 });
+  }
   try {
-    const handleUpdate = getHandler();
-    return await handleUpdate(request);
+    return await cachedHandler(request);
   } catch (error) {
     console.error("UI/UX webhook handler error:", error);
     return new Response("OK", { status: 200 });

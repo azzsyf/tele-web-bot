@@ -108,20 +108,24 @@ function isRetryable(error: unknown): boolean {
 async function runDesigner(
   prompt: string,
   schemaName: string,
-  config: AppConfig
+  config: AppConfig,
+  onModelTry?: (modelId: string, attemptIndex: number) => Promise<void>
 ): Promise<DesignSpec> {
   const models = resolveModelList(config);
   let lastError: unknown;
 
   for (let i = 0; i < models.length; i++) {
     const modelId = models[i];
+    if (onModelTry) {
+      await onModelTry(modelId, i);
+    }
     try {
       const result = await generateText({
         model: getModelInstance(modelId, config),
         system: DESIGNER_SYSTEM_PROMPT,
         prompt,
-        maxRetries: 1,
-        abortSignal: AbortSignal.timeout(35_000),
+        maxRetries: 0,
+        abortSignal: AbortSignal.timeout(18_000),
         output: Output.object({
           schema: designSpecSchema,
           name: schemaName,
@@ -136,6 +140,7 @@ async function runDesigner(
       return result.output;
     } catch (error) {
       lastError = error;
+      console.error(`[Designer] Model ${modelId} gagal:`, error);
       if (i < models.length - 1 && isRetryable(error)) {
         continue;
       }
@@ -150,24 +155,28 @@ async function runDesigner(
 
 export async function generateDesignSpec(
   userPrompt: string,
-  config: AppConfig
+  config: AppConfig,
+  onModelTry?: (modelId: string, attemptIndex: number) => Promise<void>
 ): Promise<DesignSpec> {
   return runDesigner(
     `Rancang spesifikasi desain UI/UX lengkap untuk permintaan berikut:\n\n${userPrompt}`,
     "DesignSpec",
-    config
+    config,
+    onModelTry
   );
 }
 
 export async function reviseDesignSpec(
   previous: DesignSpec,
   instruction: string,
-  config: AppConfig
+  config: AppConfig,
+  onModelTry?: (modelId: string, attemptIndex: number) => Promise<void>
 ): Promise<DesignSpec> {
   return runDesigner(
     `Berikut spesifikasi desain UI/UX sebelumnya:\n\n${JSON.stringify(previous, null, 2)}\n\nTerapkan revisi desain berikut secara menyeluruh:\n\n${instruction}`,
     "RevisedDesignSpec",
-    config
+    config,
+    onModelTry
   );
 }
 
