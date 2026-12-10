@@ -2,6 +2,14 @@ import { put, get } from "@vercel/blob";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { GeneratedFile } from "./vercel.js";
+import type { DesignSpec } from "./designer.js";
+
+export interface SavedDesign {
+  id: string;
+  spec: DesignSpec;
+  targetProjectName?: string;
+  createdAt: string;
+}
 
 export interface SavedSite {
   projectName: string;
@@ -18,9 +26,12 @@ export interface UserState {
   selectedTemplateId?: string;
   activeProjectName?: string;
   sites: SavedSite[];
+  designs: SavedDesign[];
+  activeDesignId?: string;
 }
 
 const MAX_HISTORY_PER_USER = 20;
+const MAX_DESIGNS_PER_USER = 15;
 
 export function isPersistentStorageEnabled(): boolean {
   return Boolean(
@@ -38,7 +49,7 @@ function getLocalPath(chatId: number): string {
 }
 
 function emptyState(): UserState {
-  return { sites: [] };
+  return { sites: [], designs: [] };
 }
 
 export async function getUserState(chatId: number): Promise<UserState> {
@@ -57,6 +68,8 @@ export async function getUserState(chatId: number): Promise<UserState> {
         selectedTemplateId: parsed.selectedTemplateId,
         activeProjectName: parsed.activeProjectName,
         sites: Array.isArray(parsed.sites) ? parsed.sites : [],
+        designs: Array.isArray(parsed.designs) ? parsed.designs : [],
+        activeDesignId: parsed.activeDesignId,
       };
     } catch (error) {
       console.error("Gagal membaca state dari Vercel Blob:", error);
@@ -71,6 +84,8 @@ export async function getUserState(chatId: number): Promise<UserState> {
       selectedTemplateId: parsed.selectedTemplateId,
       activeProjectName: parsed.activeProjectName,
       sites: Array.isArray(parsed.sites) ? parsed.sites : [],
+      designs: Array.isArray(parsed.designs) ? parsed.designs : [],
+      activeDesignId: parsed.activeDesignId,
     };
   } catch {
     return emptyState();
@@ -159,4 +174,37 @@ export async function getActiveSite(
     if (active) return active;
   }
   return state.sites[0];
+}
+
+export async function saveDesignToHistory(
+  chatId: number,
+  spec: DesignSpec,
+  targetProjectName?: string
+): Promise<SavedDesign> {
+  const state = await getUserState(chatId);
+  const saved: SavedDesign = {
+    id: `dsn_${Date.now().toString(36)}`,
+    spec,
+    targetProjectName,
+    createdAt: new Date().toISOString(),
+  };
+
+  state.designs.unshift(saved);
+  state.designs = state.designs.slice(0, MAX_DESIGNS_PER_USER);
+  state.activeDesignId = saved.id;
+  await saveUserState(chatId, state);
+  return saved;
+}
+
+export async function getDesignById(
+  chatId: number,
+  designId?: string
+): Promise<SavedDesign | undefined> {
+  const state = await getUserState(chatId);
+  const id = designId || state.activeDesignId;
+  if (id) {
+    const found = state.designs.find((d) => d.id === id);
+    if (found) return found;
+  }
+  return state.designs[0];
 }

@@ -5,9 +5,15 @@ import { generateWebsite, reviseWebsite } from "./generator.js";
 import { deployToVercel } from "./vercel.js";
 import { WEBSITE_TEMPLATES, getTemplateById } from "./templates.js";
 import {
+  formatDesignSpecHtml,
+  generateRedesignSpec,
+} from "./designer.js";
+import {
   getActiveSite,
+  getDesignById,
   getUserState,
   isPersistentStorageEnabled,
+  saveDesignToHistory,
   saveSiteToHistory,
   setActiveProject,
   setSelectedTemplate,
@@ -392,6 +398,7 @@ export function createBot(config: AppConfig): Bot {
 
       const doneKeyboard = new InlineKeyboard()
         .url("🌐 Buka Website", deployed.url)
+        .text("🎨 Minta Redesign UI/UX", `redesign:${deployed.projectName}`)
         .row()
         .text("🎨 Buat Lagi (Template)", "open:templates")
         .text("📚 Riwayat Web", "open:history");
@@ -421,6 +428,117 @@ export function createBot(config: AppConfig): Bot {
       activeChats.delete(chatId);
     }
   }
+
+  bot.callbackQuery(/^redesign:(.+)$/, async (ctx) => {
+    const chatId = ctx.chat?.id;
+    const projectName = ctx.match[1];
+    await ctx.answerCallbackQuery({
+      text: "🎨 Memanggil Bot UI/UX Designer untuk redesign...",
+    });
+    if (!chatId) return;
+
+    const state = await getUserState(chatId);
+    const site = state.sites.find((s) => s.projectName === projectName);
+    if (!site) {
+      await ctx.reply("❌ Website tidak ditemukan di riwayat.");
+      return;
+    }
+
+    const statusMsg = await ctx.reply(
+      `🤝 <b>Memanggil Agent UI/UX Designer</b> untuk merancang redesign <b>${escapeHtml(site.title)}</b>...`,
+      { parse_mode: "HTML" }
+    );
+
+    try {
+      const spec = await generateRedesignSpec(
+        site.title,
+        site.summary,
+        site.projectName,
+        config
+      );
+      const saved = await saveDesignToHistory(chatId, spec, site.projectName);
+
+      const applyKeyboard = new InlineKeyboard().text(
+        "🚀 Terapkan Redesign & Deploy",
+        `apply_design:${saved.id}`
+      );
+
+      const messageText = [
+        formatDesignSpecHtml(spec),
+        "",
+        `📦 <b>Target Project:</b> <code>${escapeHtml(site.projectName)}</code>`,
+        "Klik tombol di bawah untuk langsung menerapkan redesign ini dan re-deploy!",
+      ].join("\n");
+
+      await ctx.api.editMessageText(chatId, statusMsg.message_id, messageText, {
+        parse_mode: "HTML",
+        reply_markup: applyKeyboard,
+      });
+
+      // Kirim salinan konsep redesign ke Bot UI/UX juga jika aktif
+      if (config.uiuxBotToken) {
+        try {
+          const uiuxBot = new Bot(config.uiuxBotToken);
+          await uiuxBot.api.sendMessage(
+            chatId,
+            [
+              `🤝 <b>Permintaan Redesign diterima dari WebDevKu!</b>`,
+              "",
+              formatDesignSpecHtml(spec),
+              "",
+              "Kamu bisa revisi desain ini pakai <code>/revisi_desain &lt;perubahan&gt;</code> atau klik tombol di bawah untuk langsung deploy:",
+            ].join("\n"),
+            {
+              parse_mode: "HTML",
+              reply_markup: new InlineKeyboard().text(
+                "🚀 Kirim ke WebDevKu & Deploy",
+                `deploy_design:${saved.id}`
+              ),
+            }
+          );
+        } catch {
+          // Abaikan jika user belum /start Bot UI/UX
+        }
+      }
+    } catch (error) {
+      const msg =
+        error instanceof Error ? error.message : "Gagal merancang redesign.";
+      await ctx.api.editMessageText(
+        chatId,
+        statusMsg.message_id,
+        `❌ <b>Gagal redesign:</b> ${escapeHtml(msg)}`,
+        { parse_mode: "HTML" }
+      );
+    }
+  });
+
+  bot.callbackQuery(/^apply_design:(.+)$/, async (ctx) => {
+    const chatId = ctx.chat?.id;
+    const designId = ctx.match[1];
+    await ctx.answerCallbackQuery({ text: "🚀 Menerapkan redesign..." });
+    if (!chatId) return;
+
+    const saved = await getDesignById(chatId, designId);
+    if (!saved) {
+      await ctx.reply("❌ Konsep desain tidak ditemukan.");
+      return;
+    }
+
+    if (saved.targetProjectName) {
+      await setActiveProject(chatId, saved.targetProjectName);
+    }
+
+    const instruction = [
+      `Terapkan redesign UI/UX penuh berdasarkan spesifikasi berikut:`,
+      `Konsep: ${saved.spec.conceptName}`,
+      `Gaya Visual: ${saved.spec.visualStyle}`,
+      `Palet Warna: Primary ${saved.spec.colorPalette.primary}, Secondary ${saved.spec.colorPalette.secondary}, Accent ${saved.spec.colorPalette.accent}, Background ${saved.spec.colorPalette.background}, Text ${saved.spec.colorPalette.text}`,
+      `Tipografi: Heading "${saved.spec.typography.headingFont}", Body "${saved.spec.typography.bodyFont}"`,
+      `Brief Developer:\n${saved.spec.developerPrompt}`,
+    ].join("\n");
+
+    await handleBuild(ctx, instruction, Boolean(saved.targetProjectName));
+  });
 
   bot.command("buat", async (ctx) => {
     const prompt = ctx.match?.trim();

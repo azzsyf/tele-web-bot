@@ -1,5 +1,6 @@
 export interface AppConfig {
   telegramBotToken: string;
+  uiuxBotToken?: string;
   googleApiKey?: string;
   aiGatewayApiKey?: string;
   aiModel?: string;
@@ -12,6 +13,7 @@ export interface AppConfig {
 
 export function loadConfig(): AppConfig {
   const telegramBotToken = process.env.TELEGRAM_BOT_TOKEN?.trim() || "";
+  const uiuxBotToken = process.env.UIUX_BOT_TOKEN?.trim() || undefined;
   const googleApiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY?.trim() || undefined;
   const aiGatewayApiKey = process.env.AI_GATEWAY_API_KEY?.trim() || undefined;
   const aiModel = process.env.AI_MODEL?.trim() || undefined;
@@ -37,6 +39,7 @@ export function loadConfig(): AppConfig {
 
   return {
     telegramBotToken,
+    uiuxBotToken,
     googleApiKey,
     aiGatewayApiKey,
     aiModel,
