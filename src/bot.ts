@@ -260,8 +260,8 @@ export function createBot(config: AppConfig): Bot {
     const chatId = ctx.chat?.id;
     const missing = validateConfig(config);
     const provider = config.aiGatewayApiKey
-      ? `Vercel AI Gateway (${config.aiModel || "google/gemini-3.5-flash"})`
-      : `Google Gemini (${config.aiModel || "gemini-3.5-flash"})`;
+      ? `Vercel AI Gateway (${config.aiModel || "google/gemini-3.8-flash"})`
+      : `Google Gemini (${config.aiModel || "gemini-3.8-flash"})`;
     const storageMode = isPersistentStorageEnabled()
       ? "Vercel Blob (Private, Permanen)"
       : "Local JSON File";

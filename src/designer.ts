@@ -58,23 +58,24 @@ Aturan wajib:
 
 function resolveModelList(config: AppConfig): string[] {
   if (config.aiGatewayApiKey) {
-    const primary = config.aiModel || "google/gemini-3.5-flash";
+    const primary = config.aiModel || "google/gemini-3.8-flash";
     return Array.from(
       new Set([
         primary,
+        "google/gemini-3.8-flash",
+        "google/gemini-3.7-flash",
         "google/gemini-3.5-flash",
-        "google/gemini-3.5-flash-lite",
-        "google/gemini-2.5-pro",
       ])
     );
   }
-  const primary = config.aiModel || "gemini-3.5-flash";
+  const primary = config.aiModel || "gemini-3.8-flash";
   return Array.from(
     new Set([
       primary,
+      "gemini-3.8-flash",
+      "gemini-3.7-flash",
       "gemini-3.5-flash",
-      "gemini-3.5-flash-lite",
-      "gemini-2.5-pro",
+      "gemini-flash-latest",
     ])
   );
 }
